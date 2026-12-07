@@ -17,6 +17,9 @@
 #include "common/device_result.hpp"
 #include "common/command_validation.hpp"
 
+namespace {
+    bool wait_for_bridge(const std::string& ip, int port, int timeout_ms);
+}
 
 Tadiran::Tadiran(const std::string &device_id)
 :IDevice(device_id) {
@@ -40,8 +43,11 @@ Tadiran::Tadiran(const std::string &device_id)
         execl("/usr/bin/python3", "python3", "scripts/tadiran_bridge.py", nullptr);
         _exit(127);
     } else if (m_bridge_pid > 0) {
-        // we are the parent — wait for bridge to start
-        sleep(1);
+        if (!wait_for_bridge(m_bridge_ip, m_bridge_port, 5000)) {
+            kill(m_bridge_pid, SIGTERM);
+            waitpid(m_bridge_pid, nullptr, 0);
+            throw std::runtime_error("Tadiran bridge did not start in time");
+        }
     } else {
         // fork failed
         throw std::runtime_error("Failed to fork bridge process");
@@ -150,5 +156,25 @@ DeviceResult Tadiran::process_command(const Message& input_msg) {
         return {DeviceStatus::SUCCESS, "command executed"};
     } else {
         return {DeviceStatus::FAILURE, response};
+    }
+}
+
+namespace {
+    bool wait_for_bridge(const std::string& ip, int port, int timeout_ms) {
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons(port);
+        inet_pton(AF_INET, ip.c_str(), &addr.sin_addr);
+
+        for (int waited = 0; waited < timeout_ms; waited += 100) {
+            int sock = socket(AF_INET, SOCK_STREAM, 0);
+            if (sock >= 0) {
+                bool ok = connect(sock, (sockaddr*)&addr, sizeof(addr)) == 0;
+                close(sock);
+                if (ok) return true;
+            }
+            usleep(100 * 1000);
+        }
+        return false;
     }
 }
