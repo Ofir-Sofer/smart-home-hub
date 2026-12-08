@@ -60,6 +60,7 @@ SmartHomeHub::SmartHomeHub()
 
 // shutdown sequence
 SmartHomeHub::~SmartHomeHub() {
+    m_shutdown_signal.request();
     m_listener.shutdown();
     if (m_listener_thread.joinable()) {
         m_listener_thread.join();
