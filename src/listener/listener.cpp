@@ -8,11 +8,17 @@
 #include <filesystem>
 #include <chrono>
 #include <typeinfo>
+#include <stdexcept>
 
 #include "listener/listener.hpp"
 
 namespace {
     constexpr std::chrono::seconds k_initial_backoff{1};
+    constexpr int k_min_consecutive_failures = 1;
+    constexpr int k_max_consecutive_failures = 6;
+    constexpr int k_min_backoff_multiplier = 2;  // the multiplier must be greater than 1
+    constexpr int k_max_backoff_multiplier = 5;
+    constexpr std::chrono::seconds k_max_backoff_wait = std::chrono::minutes{10};  // the longest single wait must stay below this
 }
 
 Listener::Listener(MessageQueue<RawMessage>& main_queue, VoiceMsgManager& voice_manager, TgBot::Bot& bot,
@@ -22,6 +28,23 @@ Listener::Listener(MessageQueue<RawMessage>& main_queue, VoiceMsgManager& voice_
         int backoff_multiplier)
     :m_main_queue(main_queue), m_voice_manager(voice_manager), m_bot(bot), m_shutdown_signal(shutdown_signal), m_temp_path(temp_path),
     m_max_consecutive_failures(max_consecutive_failures), m_backoff_multiplier(backoff_multiplier){
+        if (max_consecutive_failures < k_min_consecutive_failures || max_consecutive_failures > k_max_consecutive_failures) {
+            throw std::invalid_argument("max_consecutive_failures must be between " + std::to_string(k_min_consecutive_failures)
+                + " and " + std::to_string(k_max_consecutive_failures) + ", got " + std::to_string(max_consecutive_failures));
+        }
+        if (backoff_multiplier < k_min_backoff_multiplier || backoff_multiplier > k_max_backoff_multiplier) {
+            throw std::invalid_argument("backoff_multiplier must be greater than 1 and at most " + std::to_string(k_max_backoff_multiplier)
+                + ", got " + std::to_string(backoff_multiplier));
+        }
+        // the last retry waits initial * multiplier^(max - 1); the limits above keep this loop small, so no overflow
+        std::chrono::seconds longest_wait = k_initial_backoff;
+        for (int i = 1; i < max_consecutive_failures; ++i) {
+            longest_wait *= backoff_multiplier;
+        }
+        if (longest_wait >= k_max_backoff_wait) {
+            throw std::invalid_argument("the longest backoff wait would be " + std::to_string(longest_wait.count())
+                + "s, it must be below " + std::to_string(k_max_backoff_wait.count()) + "s");
+        }
         std::ifstream file(authorized_users_path);
         if (!file.is_open()) {
             throw std::runtime_error("Could not open: " + authorized_users_path);
