@@ -6,11 +6,45 @@
 #include <tgbot/tgbot.h>
 #include <cstdint>
 #include <filesystem>
+#include <chrono>
+#include <typeinfo>
+#include <stdexcept>
 
 #include "listener/listener.hpp"
 
-Listener::Listener(MessageQueue<RawMessage>& main_queue, VoiceMsgManager& voice_manager, TgBot::Bot& bot, const std::string& temp_path, const std::string& authorized_users_path)
-    :m_main_queue(main_queue), m_voice_manager(voice_manager), m_bot(bot), m_temp_path(temp_path){
+namespace {
+    constexpr std::chrono::seconds k_initial_backoff{1};
+    constexpr int k_min_consecutive_failures = 1;
+    constexpr int k_max_consecutive_failures = 6;
+    constexpr int k_min_backoff_multiplier = 2;  // the multiplier must be greater than 1
+    constexpr int k_max_backoff_multiplier = 5;
+    constexpr std::chrono::seconds k_max_backoff_wait = std::chrono::minutes{10};  // the longest single wait must stay below this
+}
+
+Listener::Listener(MessageQueue<RawMessage>& main_queue, VoiceMsgManager& voice_manager, TgBot::Bot& bot,
+        ShutdownSignal& shutdown_signal, const std::string& temp_path,
+        const std::string& authorized_users_path,
+        int max_consecutive_failures,
+        int backoff_multiplier)
+    :m_main_queue(main_queue), m_voice_manager(voice_manager), m_bot(bot), m_shutdown_signal(shutdown_signal), m_temp_path(temp_path),
+    m_max_consecutive_failures(max_consecutive_failures), m_backoff_multiplier(backoff_multiplier){
+        if (max_consecutive_failures < k_min_consecutive_failures || max_consecutive_failures > k_max_consecutive_failures) {
+            throw std::invalid_argument("max_consecutive_failures must be between " + std::to_string(k_min_consecutive_failures)
+                + " and " + std::to_string(k_max_consecutive_failures) + ", got " + std::to_string(max_consecutive_failures));
+        }
+        if (backoff_multiplier < k_min_backoff_multiplier || backoff_multiplier > k_max_backoff_multiplier) {
+            throw std::invalid_argument("backoff_multiplier must be greater than 1 and at most " + std::to_string(k_max_backoff_multiplier)
+                + ", got " + std::to_string(backoff_multiplier));
+        }
+        // the last retry waits initial * multiplier^(max - 1); the limits above keep this loop small, so no overflow
+        std::chrono::seconds longest_wait = k_initial_backoff;
+        for (int i = 1; i < max_consecutive_failures; ++i) {
+            longest_wait *= backoff_multiplier;
+        }
+        if (longest_wait >= k_max_backoff_wait) {
+            throw std::invalid_argument("the longest backoff wait would be " + std::to_string(longest_wait.count())
+                + "s, it must be below " + std::to_string(k_max_backoff_wait.count()) + "s");
+        }
         std::ifstream file(authorized_users_path);
         if (!file.is_open()) {
             throw std::runtime_error("Could not open: " + authorized_users_path);
@@ -55,11 +89,39 @@ void Listener::start() {
     // polling loop
     TgBot::TgLongPoll long_poll(m_bot, 100, 3);
     try {
+        int consecutive_failures = 0;
+        std::chrono::seconds wait_time = k_initial_backoff;
         while (!m_shutdown) {
-            long_poll.start();
+            try {
+                long_poll.start();
+                consecutive_failures = 0;
+                wait_time = k_initial_backoff;
+            } catch (const std::exception& poll_error) {
+                if (consecutive_failures == m_max_consecutive_failures) {
+                    std::cerr << "Listener error: giving up after " << consecutive_failures
+                              << " retries. last error: " << poll_error.what()
+                              << " (" << typeid(poll_error).name() << "). Requesting shutdown.\n";
+                    m_shutdown_signal.request();
+                    break;
+                }
+                ++consecutive_failures;
+                std::cerr << "Listener error: " << poll_error.what()
+                          << " (" << typeid(poll_error).name() << "). retry "
+                          << consecutive_failures << "/" << m_max_consecutive_failures
+                          << " in " << wait_time.count() << "s\n";
+                if (m_shutdown_signal.wait_for(wait_time)) {
+                    break;  // shutdown was requested while waiting
+                }
+                wait_time *= m_backoff_multiplier;
+            }
         }
-    } catch (std::exception& e) {
-        std::cerr << "Listener error:" << e.what() << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "Listener error: unexpected exception: " << e.what()
+                  << " (" << typeid(e).name() << "). Requesting shutdown.\n";
+        m_shutdown_signal.request();
+    } catch (...) {
+        std::cerr << "Listener error: unknown exception. Requesting shutdown.\n";
+        m_shutdown_signal.request();
     }
 }
 
