@@ -6,11 +6,22 @@
 #include <tgbot/tgbot.h>
 #include <cstdint>
 #include <filesystem>
+#include <chrono>
+#include <typeinfo>
 
 #include "listener/listener.hpp"
 
-Listener::Listener(MessageQueue<RawMessage>& main_queue, VoiceMsgManager& voice_manager, TgBot::Bot& bot, const std::string& temp_path, const std::string& authorized_users_path)
-    :m_main_queue(main_queue), m_voice_manager(voice_manager), m_bot(bot), m_temp_path(temp_path){
+namespace {
+    constexpr std::chrono::seconds k_initial_backoff{1};
+}
+
+Listener::Listener(MessageQueue<RawMessage>& main_queue, VoiceMsgManager& voice_manager, TgBot::Bot& bot,
+        ShutdownSignal& shutdown_signal, const std::string& temp_path,
+        const std::string& authorized_users_path,
+        int max_consecutive_failures,
+        int backoff_multiplier)
+    :m_main_queue(main_queue), m_voice_manager(voice_manager), m_bot(bot), m_shutdown_signal(shutdown_signal), m_temp_path(temp_path),
+    m_max_consecutive_failures(max_consecutive_failures), m_backoff_multiplier(backoff_multiplier){
         std::ifstream file(authorized_users_path);
         if (!file.is_open()) {
             throw std::runtime_error("Could not open: " + authorized_users_path);
@@ -55,11 +66,39 @@ void Listener::start() {
     // polling loop
     TgBot::TgLongPoll long_poll(m_bot, 100, 3);
     try {
+        int consecutive_failures = 0;
+        std::chrono::seconds wait_time = k_initial_backoff;
         while (!m_shutdown) {
-            long_poll.start();
+            try {
+                long_poll.start();
+                consecutive_failures = 0;
+                wait_time = k_initial_backoff;
+            } catch (const std::exception& poll_error) {
+                if (consecutive_failures == m_max_consecutive_failures) {
+                    std::cerr << "Listener error: giving up after " << consecutive_failures
+                              << " retries. last error: " << poll_error.what()
+                              << " (" << typeid(poll_error).name() << "). Requesting shutdown.\n";
+                    m_shutdown_signal.request();
+                    break;
+                }
+                ++consecutive_failures;
+                std::cerr << "Listener error: " << poll_error.what()
+                          << " (" << typeid(poll_error).name() << "). retry "
+                          << consecutive_failures << "/" << m_max_consecutive_failures
+                          << " in " << wait_time.count() << "s\n";
+                if (m_shutdown_signal.wait_for(wait_time)) {
+                    break;  // shutdown was requested while waiting
+                }
+                wait_time *= m_backoff_multiplier;
+            }
         }
-    } catch (std::exception& e) {
-        std::cerr << "Listener error:" << e.what() << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "Listener error: unexpected exception: " << e.what()
+                  << " (" << typeid(e).name() << "). Requesting shutdown.\n";
+        m_shutdown_signal.request();
+    } catch (...) {
+        std::cerr << "Listener error: unknown exception. Requesting shutdown.\n";
+        m_shutdown_signal.request();
     }
 }
 

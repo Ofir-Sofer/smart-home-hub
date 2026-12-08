@@ -2,6 +2,7 @@
 
 #include <mutex>
 #include <condition_variable>
+#include <chrono>
 
 // One-shot shutdown request: any thread calls request(); the hub's run() blocks in wait() until it does.
 class ShutdownSignal {
@@ -16,6 +17,7 @@ public:
 
     void request();
     void wait();
+    bool wait_for(std::chrono::seconds rel_time);
 
 private:
     std::mutex m_mutex;
