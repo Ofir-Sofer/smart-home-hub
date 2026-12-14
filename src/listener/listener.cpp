@@ -11,6 +11,7 @@
 #include <stdexcept>
 
 #include "listener/listener.hpp"
+#include "common/shutdown_signal.hpp"
 
 namespace {
     constexpr std::chrono::seconds k_initial_backoff{1};
@@ -101,7 +102,7 @@ void Listener::start() {
                     std::cerr << "Listener error: giving up after " << consecutive_failures
                               << " retries. last error: " << poll_error.what()
                               << " (" << typeid(poll_error).name() << "). Requesting shutdown.\n";
-                    m_shutdown_signal.request();
+                    m_shutdown_signal.request(ShutdownReason::LISTENER_GAVEUP);
                     break;
                 }
                 ++consecutive_failures;
@@ -118,10 +119,10 @@ void Listener::start() {
     } catch (const std::exception& e) {
         std::cerr << "Listener error: unexpected exception: " << e.what()
                   << " (" << typeid(e).name() << "). Requesting shutdown.\n";
-        m_shutdown_signal.request();
+        m_shutdown_signal.request(ShutdownReason::UNEXPECTED_FAILURE);
     } catch (...) {
         std::cerr << "Listener error: unknown exception. Requesting shutdown.\n";
-        m_shutdown_signal.request();
+        m_shutdown_signal.request(ShutdownReason::UNEXPECTED_FAILURE);
     }
 }
 

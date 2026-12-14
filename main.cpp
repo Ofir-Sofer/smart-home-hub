@@ -5,6 +5,7 @@
 #include <thread>
 
 #include "smart_home_hub/smart_home_hub.hpp"
+#include "common/shutdown_signal.hpp"
 
 namespace {
     class SignalWatcher {
@@ -46,15 +47,29 @@ int main() {
     sigaddset(&signals, SIGTERM);    // kill / systemd stop
     sigaddset(&signals, SIGUSR1);    // our own internal wake-up
     pthread_sigmask(SIG_BLOCK, &signals, nullptr);
+    int exit_code = 1;
     try {
         SmartHomeHub hub;
         SignalWatcher signal_watcher(signals, hub);
-        hub.run();
+        ShutdownReason reason = hub.run();
+        switch (reason) {
+        case ShutdownReason::USER_REQUESTED:
+            std::cout << "Shutdown requested by user\n";
+            exit_code = 0;
+            break;
+        case ShutdownReason::UNEXPECTED_FAILURE:
+            std::cerr << "Shutting down: unexpected failure (see log above)\n";
+            exit_code = 1;
+            break;
+        case ShutdownReason::LISTENER_GAVEUP:
+            std::cerr << "Shutting down: Telegram listener gave up reconnecting\n";
+            exit_code = 2;
+            break;
+        }
     }
     catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
-        return 1;
+        exit_code = 1;
     }
-    std::cout << "Program shutdown gracefully\n";
-    return 0;
+    return exit_code;
 }
