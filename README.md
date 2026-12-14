@@ -79,7 +79,7 @@ Device Thread (×N): Device Queue → Device → FeedbackListener → User
 
 Shutdown is split into **requesting** and **performing**:
 
-- **Requesting** — any component can ask for a shutdown through `ShutdownSignal` (a flag, mutex and condition variable): the signal thread on Ctrl+C/`SIGTERM`, the parser when the user sends `SHUTDOWN!!!`, or the parser itself if it hits an unexpected error. Multiple requests are harmless, and a request made before the hub starts waiting is remembered.
+- **Requesting** — any component can ask for a shutdown through `ShutdownSignal` (a mutex, a condition variable and the reason for the shutdown): the signal thread on Ctrl+C/`SIGTERM`, the parser when the user sends `SHUTDOWN!!!`, the parser itself if it hits an unexpected error, or the listener when it gives up reconnecting. Only the first reason is kept, so a later request can't overwrite the real cause, and a request made before the hub starts waiting is remembered.
 - **Performing** — only `SmartHomeHub`'s destructor runs the teardown, always in the same order, stopping producers before consumers:
   1. Listener (no new input)
   2. Voice manager
@@ -90,6 +90,18 @@ Shutdown is split into **requesting** and **performing**:
 Signal handling lives in `main()`, not in the hub, because signal settings are process-wide. SIGINT and SIGTERM are blocked in every thread and collected by a dedicated thread with `sigwait`, which calls ordinary code (`request_shutdown()`) instead of running logic inside an async signal handler. Child processes the hub starts (the Tadiran bridge) reset their signal mask before `exec`, so they don't inherit the hub's blocked signals.
 
 Startup errors (a missing `TELEGRAM_TOKEN`, an invalid `settings.json`) are reported by the throwing constructors and printed once by `main()`, which exits with code 1.
+
+### Exit codes
+
+`SmartHomeHub::run()` returns the reason the hub shut down, and `main()` maps it to the process exit code. The mapping lives in `main()` rather than in `ShutdownSignal`, because what counts as a failure is the caller's decision.
+
+| Code | Meaning |
+|------|---------|
+| 0 | Shutdown requested by the user (Ctrl+C, `SIGTERM`, or `SHUTDOWN!!!`) |
+| 1 | Unexpected failure (an unhandled exception, or a startup error) |
+| 2 | The Telegram listener gave up reconnecting |
+
+A service manager can use this to tell a deliberate stop (0) from a failure.
 
 ## Building
 
