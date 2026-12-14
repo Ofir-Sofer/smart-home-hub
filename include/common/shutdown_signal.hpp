@@ -5,16 +5,15 @@
 #include <chrono>
 #include <optional>
 
-// One-shot shutdown signal. Any thread may call request(reason); only the first
-// reason is kept, later calls are ignored. wait() / wait_for() block until a
-// request arrives and return the stored reason.
-
 enum class ShutdownReason {
     USER_REQUESTED,
     LISTENER_GAVEUP,
     UNEXPECTED_FAILURE,
 };
 
+// One-shot shutdown signal. Any thread may call request(reason); only the first
+// reason is kept, later calls are ignored. wait() / wait_for() block until a
+// request arrives and return the stored reason.
 class ShutdownSignal {
 public:
     ShutdownSignal() = default;
