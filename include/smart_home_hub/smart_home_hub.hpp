@@ -30,7 +30,7 @@ public:
     SmartHomeHub(SmartHomeHub&&) = delete;
     SmartHomeHub& operator=(SmartHomeHub&&) = delete;
 
-    void run();
+    ShutdownReason run();
 
     void request_shutdown();
 

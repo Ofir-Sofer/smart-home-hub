@@ -8,6 +8,7 @@
 #include "message_handling/encoders/simple_encoder.hpp"
 #include "message_handling/encoders/llama_encoder.hpp"
 #include "listener/feedback_listener.hpp"
+#include "common/shutdown_signal.hpp"
 
 namespace {
     void worker(DeviceRegistry& device_registry, const std::string& device_id, TgBot::Bot& bot) {
@@ -60,7 +61,9 @@ SmartHomeHub::SmartHomeHub()
 
 // shutdown sequence
 SmartHomeHub::~SmartHomeHub() {
-    m_shutdown_signal.request();
+    // Wakes threads blocked on the signal (e.g. the listener's backoff).
+    // No-op if a reason was already recorded.
+    m_shutdown_signal.request(ShutdownReason::USER_REQUESTED);
     m_listener.shutdown();
     if (m_listener_thread.joinable()) {
         m_listener_thread.join();
@@ -83,7 +86,7 @@ SmartHomeHub::~SmartHomeHub() {
     std::cout << "threads stopped, releasing resources.\n";
 }
 
-void SmartHomeHub::run() {
+ShutdownReason SmartHomeHub::run() {
     std::cout << "Smart Home Hub starting...\n";
     // spawn device threads
     std::vector<std::string> device_id_list = m_device_factory.get_device_id_list();
@@ -96,11 +99,11 @@ void SmartHomeHub::run() {
     m_parser_thread = std::thread(&SmartHomeHub::parser_loop, this);
 
     std::cout << "Smart Home Hub ready for input\n";
-    m_shutdown_signal.wait();
+    return m_shutdown_signal.wait();
 }
 
 void SmartHomeHub::request_shutdown() {
-    m_shutdown_signal.request();
+    m_shutdown_signal.request(ShutdownReason::USER_REQUESTED);
 }
 
 void SmartHomeHub::parser_loop() {
@@ -108,7 +111,7 @@ void SmartHomeHub::parser_loop() {
         while (true) {
             ParserResult res = m_parser.process_message();
             if (res.m_status == ParserStatus::SHUTDOWN_REQUESTED) {
-                m_shutdown_signal.request();
+                m_shutdown_signal.request(ShutdownReason::USER_REQUESTED);
             } else if (res.m_status == ParserStatus::QUEUE_CLOSED) {
                 break;
             } else if (res.m_status == ParserStatus::ROUTING_ERROR) {
@@ -121,6 +124,6 @@ void SmartHomeHub::parser_loop() {
         }
     } catch (const std::exception& e) {
         std::cerr << "Parser loop failed: " << e.what() << '\n';
-        m_shutdown_signal.request();
+        m_shutdown_signal.request(ShutdownReason::UNEXPECTED_FAILURE);
     }
 }

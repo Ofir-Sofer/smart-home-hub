@@ -3,8 +3,17 @@
 #include <mutex>
 #include <condition_variable>
 #include <chrono>
+#include <optional>
 
-// One-shot shutdown request: any thread calls request(); the hub's run() blocks in wait() until it does.
+enum class ShutdownReason {
+    USER_REQUESTED,
+    LISTENER_GAVEUP,
+    UNEXPECTED_FAILURE,
+};
+
+// One-shot shutdown signal. Any thread may call request(reason); only the first
+// reason is kept, later calls are ignored. wait() / wait_for() block until a
+// request arrives and return the stored reason.
 class ShutdownSignal {
 public:
     ShutdownSignal() = default;
@@ -15,12 +24,12 @@ public:
     ShutdownSignal(ShutdownSignal&&) = delete;
     ShutdownSignal& operator=(ShutdownSignal&&) = delete;
 
-    void request();
-    void wait();
-    bool wait_for(std::chrono::seconds rel_time);
+    void request(ShutdownReason reason);
+    ShutdownReason wait();
+    std::optional<ShutdownReason> wait_for(std::chrono::seconds rel_time);
 
 private:
     std::mutex m_mutex;
     std::condition_variable m_convar;
-    bool m_shutdown_requested{false};
+    std::optional<ShutdownReason> m_shutdown_reason;
 };
