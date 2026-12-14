@@ -68,7 +68,11 @@ int main() {
         }
     }
     catch (const std::exception& e) {
-        std::cerr << e.what() << '\n';
+        std::cerr << "Unexpected failure: " << e.what() << '\n';
+        exit_code = 1;
+    }
+    catch (...) {
+        std::cerr << "Unknown exception caught in main\n";
         exit_code = 1;
     }
     return exit_code;
