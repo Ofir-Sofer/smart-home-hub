@@ -95,6 +95,9 @@ void Listener::start() {
         while (!m_shutdown) {
             try {
                 long_poll.start();
+                if (consecutive_failures > 0) {
+                    std::cout << "Listener recovered after " << consecutive_failures << " failed attempts.\n";
+                }
                 consecutive_failures = 0;
                 wait_time = k_initial_backoff;
             } catch (const std::exception& poll_error) {
