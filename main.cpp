@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <iostream>
 #include <csignal>
 #include <exception>
@@ -40,6 +41,7 @@ namespace {
 }
 
 int main() {
+    std::setvbuf(stdout, nullptr, _IOLBF, 0);
     std::signal(SIGPIPE, SIG_IGN); //err handle inside device obj that uses socket/pipe
     sigset_t signals;
     sigemptyset(&signals);           // start with an empty set
