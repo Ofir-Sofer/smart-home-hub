@@ -67,6 +67,10 @@ int main() {
             std::cerr << "Shutting down: Telegram listener gave up reconnecting\n";
             exit_code = 2;
             break;
+        case ShutdownReason::TELEGRAM_GAVEUP:
+            std::cerr << "Shutting down: Telegram sender gave up after repeated send failures\n";
+            exit_code = 2;
+            break;
         }
     }
     catch (const std::exception& e) {
