@@ -20,7 +20,7 @@ public:
 
     void on_any_message(const TgBot::EventBroadcaster::MessageListener& msg_listener);
     SendStatus send_message(int64_t user_id, const std::string& msg);
-    std::string download_file(const std::string& file_path);
+    std::string download_file(const std::string& file_id);
     void poll_once();
 
 private:
