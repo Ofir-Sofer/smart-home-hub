@@ -23,7 +23,7 @@ void VoiceMsgManager::process_recordings() {
             std::string convert_cmd = "ffmpeg -i " + file_path + " " + target_wav + " 2>/dev/null";
             FILE* pipe = popen(convert_cmd.c_str(), "r");
             if (!pipe) {
-                m_bot.getApi().sendMessage(user_id, "there was an issue with the recording, please try again");
+                m_bot.send_message(user_id, "there was an issue with the recording, please try again");
                 cleanup_audio_files(file_path, target_wav);
                 continue;
             }
@@ -31,7 +31,7 @@ void VoiceMsgManager::process_recordings() {
             std::string speech_to_text_cmd = "python3 scripts/hailo_speech_to_text.py --audio " + target_wav + " 2>/dev/null";
             FILE* stt_pipe = popen(speech_to_text_cmd.c_str(), "r");
             if (!stt_pipe) {
-                m_bot.getApi().sendMessage(user_id, "there was an issue with the recording, please try again");
+                m_bot.send_message(user_id, "there was an issue with the recording, please try again");
                 cleanup_audio_files(file_path, target_wav);
                 continue;
             }
@@ -43,7 +43,7 @@ void VoiceMsgManager::process_recordings() {
             pclose(stt_pipe);
             result.erase(result.find_last_not_of(" \t\n\r") + 1);
             if (result == "") {
-                m_bot.getApi().sendMessage(user_id, "recording was empty");
+                m_bot.send_message(user_id, "recording was empty");
             } else {
                 raw_msg.m_raw_input = result;
                 m_main_queue.push(raw_msg);

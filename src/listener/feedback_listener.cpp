@@ -1,5 +1,4 @@
 #include <string>
-#include <tgbot/tgbot.h>
 
 #include "listener/feedback_listener.hpp"
 #include "common/device_result.hpp"
@@ -14,5 +13,5 @@ void FeedbackListener::forward_to_user(const DeviceResult& device_res, int64_t u
     } else {
         output_msg = device_id + " : Waiting for user intervention"; //for future development
     }
-    m_bot.getApi().sendMessage(user_id, output_msg);
+    m_bot.send_message(user_id, output_msg);
 }

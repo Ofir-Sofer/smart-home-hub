@@ -22,7 +22,7 @@ namespace {
     constexpr std::chrono::seconds k_max_backoff_wait = std::chrono::minutes{10};  // the longest single wait must stay below this
 }
 
-Listener::Listener(MessageQueue<RawMessage>& main_queue, VoiceMsgManager& voice_manager, TgBot::Bot& bot,
+Listener::Listener(MessageQueue<RawMessage>& main_queue, VoiceMsgManager& voice_manager, TelegramBot& bot,
         ShutdownSignal& shutdown_signal, const std::string& temp_path,
         const std::string& authorized_users_path,
         int max_consecutive_failures,
@@ -63,15 +63,14 @@ void Listener::push_to_main_queue(const RawMessage& user_input) {
 
 void Listener::start() {
     // register callback ONCE before loop
-    m_bot.getEvents().onAnyMessage([&](TgBot::Message::Ptr message) {
+    m_bot.on_any_message([&](TgBot::Message::Ptr message) {
         int64_t user_id = message->chat->id;
         if(is_authorized(user_id)) {
             if (message->voice) {
                 // handle voice message
                 // push to recordings queue
                 std::string file_id = message->voice->fileId;
-                TgBot::File::Ptr file_info = m_bot.getApi().getFile(file_id);
-                std::string file_content = m_bot.getApi().downloadFile(file_info->filePath);
+                std::string file_content = m_bot.download_file(file_id);
                 std::string file_path = (std::filesystem::path(m_temp_path) / (file_id + ".ogg")).string();
                 std::ofstream file(file_path, std::ios::binary);
                 file.write(file_content.c_str(), file_content.size());
@@ -83,18 +82,17 @@ void Listener::start() {
                 push_to_main_queue(raw_msg);
             }
         } else {
-            m_bot.getApi().sendMessage(message->chat->id, "This is a private bot.");
+            m_bot.send_message(message->chat->id, "This is a private bot.");
         }
     });
 
     // polling loop
-    TgBot::TgLongPoll long_poll(m_bot, 100, 3);
     try {
         int consecutive_failures = 0;
         std::chrono::seconds wait_time = k_initial_backoff;
         while (!m_shutdown) {
             try {
-                long_poll.start();
+                m_bot.poll_once();
                 if (consecutive_failures > 0) {
                     std::cout << "Listener recovered after " << consecutive_failures << " failed attempts.\n";
                 }
