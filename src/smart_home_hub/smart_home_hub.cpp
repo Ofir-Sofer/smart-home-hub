@@ -9,9 +9,13 @@
 #include "message_handling/encoders/llama_encoder.hpp"
 #include "listener/feedback_listener.hpp"
 #include "common/shutdown_signal.hpp"
+#include "common/telegram_bot.hpp"
 
 namespace {
-    void worker(DeviceRegistry& device_registry, const std::string& device_id, TgBot::Bot& bot) {
+    constexpr std::int32_t k_telegram_poll_limit = 100;
+    constexpr std::int32_t k_telegram_poll_timeout_seconds = 3;
+
+    void worker(DeviceRegistry& device_registry, const std::string& device_id, TelegramBot& bot) {
         MessageQueue<Message>* device_queue = device_registry.get_queue(device_id);
         IDevice* device = device_registry.get_device(device_id);
         if (!device_queue || !device) {
@@ -37,12 +41,11 @@ namespace {
         return std::make_unique<SimpleEncoder>();
     }
 
-    void reply_to_user(TgBot::Bot& telegram_bot, int64_t user_id, const std::string& text) {
-        try {
-            telegram_bot.getApi().sendMessage(user_id, text);
+    void reply_to_user(TelegramBot& telegram_bot, int64_t user_id, const std::string& text) {
+        if (telegram_bot.send_message(user_id, text) == TelegramBot::SendStatus::SUCCESS) {
             std::cout << text << "\n";
-        } catch (const std::exception& e) {
-            std::cerr << "Failed to reply to user " << user_id << ": " << e.what() << '\n';
+        } else {
+            std::cerr << "Failed to reply to user " << user_id << ": " << text << '\n';
         }
     }
 }
@@ -50,7 +53,7 @@ namespace {
 SmartHomeHub::SmartHomeHub()
     : m_temp_dir_guard(m_hub_config.get_temp_path()),
     m_main_queue("main"),
-    m_telegram_bot(m_hub_config.get_tg_token()),
+    m_telegram_bot(m_hub_config.get_tg_token(), m_shutdown_signal, k_telegram_poll_limit, k_telegram_poll_timeout_seconds),
     m_voice_manager(m_main_queue, m_telegram_bot, m_hub_config.get_temp_path()),
     m_listener(m_main_queue, m_voice_manager, m_telegram_bot, m_shutdown_signal, m_hub_config.get_temp_path(), m_hub_config.get_authorized_users_path()),
     m_device_factory(m_hub_config.get_device_config_path()),

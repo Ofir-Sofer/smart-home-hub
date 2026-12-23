@@ -49,6 +49,7 @@ Device Thread → RoborockDevice → [HTTP REST, libcurl] → Home Assistant →
 - **Factory Method Pattern** — `DeviceFactory` maps device type strings to constructors, loaded from JSON config at runtime. Construction failures are isolated per-device (logged and skipped) rather than crashing the whole hub.
 - **Registry Pattern** — `DeviceRegistry` manages device instances and their dedicated message queues.
 - **Producer-Consumer** — thread-safe `MessageQueue<T>` with mutex and condition variable. Each device gets its own queue and thread.
+- **Wrapper** — `TelegramBot` is the only class that holds the `TgBot::Bot`, so every Telegram call goes through it. `send_message` retries failures with exponential backoff and requests a shutdown when its retries run out. Telegram errors 400, 401, 403 and 404 are permanent, so it returns a failure for them without retrying. It gives up sooner than the listener on purpose.
 - **Composition root** — `SmartHomeHub` owns every module as a member and manages the whole lifecycle: modules are built in declaration order by its constructor, threads are started in `run()`, and its destructor runs the single shutdown sequence. `main()` only handles process-level concerns (signals) and creates the hub.
 - **RAII guards** — `CurlGlobalGuard` (libcurl global init/cleanup) and `TempDirGuard` (temp directory create/remove) tie process-wide resources to object lifetimes. They're declared first in `SmartHomeHub`, so they're set up before and released after every module that uses them.
 
@@ -79,7 +80,7 @@ Device Thread (×N): Device Queue → Device → FeedbackListener → User
 
 Shutdown is split into **requesting** and **performing**:
 
-- **Requesting** — any component can ask for a shutdown through `ShutdownSignal` (a mutex, a condition variable and the reason for the shutdown): the signal thread on Ctrl+C/`SIGTERM`, the parser when the user sends `SHUTDOWN!!!`, the parser itself if it hits an unexpected error, or the listener when it gives up reconnecting. Only the first reason is kept, so a later request can't overwrite the real cause, and a request made before the hub starts waiting is remembered.
+- **Requesting** — any component can ask for a shutdown through `ShutdownSignal` (a mutex, a condition variable and the reason for the shutdown): the signal thread on Ctrl+C/`SIGTERM`, the parser when the user sends `SHUTDOWN!!!`, the parser itself if it hits an unexpected error, the listener when it gives up reconnecting, or `TelegramBot` when it runs out of send retries. Only the first reason is kept, so a later request can't overwrite the real cause, and a request made before the hub starts waiting is remembered.
 - **Performing** — only `SmartHomeHub`'s destructor runs the teardown, always in the same order, stopping producers before consumers:
   1. Listener (no new input)
   2. Voice manager
@@ -99,7 +100,7 @@ Startup errors (a missing `TELEGRAM_TOKEN`, an invalid `settings.json`) are repo
 |------|---------|
 | 0 | Shutdown requested by the user (Ctrl+C, `SIGTERM`, or `SHUTDOWN!!!`) |
 | 1 | Unexpected failure (an unhandled exception, or a startup error) |
-| 2 | The Telegram listener gave up reconnecting |
+| 2 | Telegram could not be reached: the listener gave up reconnecting, or sending a message kept failing |
 
 A service manager can use this to tell a deliberate stop (0) from a failure.
 

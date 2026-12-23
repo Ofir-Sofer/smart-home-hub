@@ -8,6 +8,7 @@
 enum class ShutdownReason {
     USER_REQUESTED,
     LISTENER_GAVEUP,
+    TELEGRAM_GAVEUP,
     UNEXPECTED_FAILURE,
 };
 

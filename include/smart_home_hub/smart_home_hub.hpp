@@ -3,7 +3,6 @@
 #include <vector>
 #include <thread>
 #include <memory>
-#include <tgbot/tgbot.h>
 
 //program includes
 #include "smart_home_hub/hub_config.hpp"
@@ -11,6 +10,7 @@
 #include "smart_home_hub/temp_dir_guard.hpp"
 #include "common/shutdown_signal.hpp"
 #include "queues/message_queue.hpp"
+#include "common/telegram_bot.hpp"
 #include "message_handling/voice_msg_manager/voice_msg_manager.hpp"
 #include "listener/listener.hpp"
 #include "device_management/factory/device_factory.hpp"
@@ -40,7 +40,7 @@ private:
     TempDirGuard m_temp_dir_guard;
     ShutdownSignal m_shutdown_signal;
     MessageQueue<RawMessage> m_main_queue;
-    TgBot::Bot m_telegram_bot;
+    TelegramBot m_telegram_bot;
     VoiceMsgManager m_voice_manager;
     Listener m_listener;
     DeviceFactory m_device_factory;

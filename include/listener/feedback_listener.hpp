@@ -1,21 +1,21 @@
 #pragma once
 
 #include <string>
-#include <tgbot/tgbot.h>
 
+#include "common/telegram_bot.hpp"
 #include "common/device_result.hpp"
 #include "common/message.hpp"
 
-// FeedbackListener now requires a live TgBot::Bot instance with a valid token.
-// Telegram API calls cannot be unit tested without a real connection.
+// Reports the result of a device command back to the user through TelegramBot.
+// TelegramBot wraps a live Telegram connection, so this class is not unit tested.
 // Verified manually end-to-end via Telegram commands.
 class FeedbackListener {
 public:
-    FeedbackListener(TgBot::Bot& bot)
+    FeedbackListener(TelegramBot& bot)
     :m_bot(bot){};
-    
+
     void forward_to_user(const DeviceResult& device_res, int64_t user_id, const std::string& device_id, const Message& msg);
 
 private:
-    TgBot::Bot& m_bot;
+    TelegramBot& m_bot;
 };
