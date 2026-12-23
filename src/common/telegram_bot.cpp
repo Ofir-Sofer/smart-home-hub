@@ -23,31 +23,38 @@ void TelegramBot::on_any_message(
 TelegramBot::SendStatus TelegramBot::send_message(int64_t user_id, const std::string& msg) {
     std::chrono::seconds wait_time = k_initial_backoff;
     for (int i = 0; i <= k_max_retries; i++) {
+        std::string last_error;
+        std::string last_error_type;
         try {
             m_bot.getApi().sendMessage(user_id, msg);
             if (i > 0) {
                 std::cout << "Telegram sender recovered after " << i << " failed attempts.\n";
             }
             return SendStatus::SUCCESS;
-        } catch (TgBot::TgException& tg_except) {
-            if (tg_except.errorCode != static_cast<TgBot::TgException::ErrorCode>(429)) {
+        } catch (const TgBot::TgException& tg_except) {
+            if (tg_except.errorCode == static_cast<TgBot::TgException::ErrorCode>(429)) {
+                last_error = tg_except.what();
+                last_error_type = typeid(tg_except).name();
+            } else {
                 std::cerr << "Telegram sender: message rejected, not retrying: " << tg_except.what() << '\n';
                 return SendStatus::FAILED;
             }
         } catch (const std::exception& e) {
-            if (i == k_max_retries) {
-                std::cerr << "Telegram sender: giving up after " << i << " retries. Last error: " << e.what()
-                << " (" << typeid(e).name() << "). Requesting shutdown.\n";
-                m_shutdown_signal.request(ShutdownReason::TELEGRAM_GAVEUP);
-                return SendStatus::FAILED;
-            }
-            std::cerr << "Telegram sender: send failed: " << e.what() << " (" << typeid(e).name() << "). "
-            << "Retry " << i + 1 << "/" << k_max_retries << " in " << wait_time.count() << "s.\n";
-            if (m_shutdown_signal.wait_for(wait_time)) {
-                return SendStatus::FAILED;  // shutdown was requested while waiting
-            }
-            wait_time *= k_backoff_multiplier;
+            last_error = e.what();
+            last_error_type = typeid(e).name();
         }
+        if (i == k_max_retries) {
+            std::cerr << "Telegram sender: giving up after " << i << " retries. Last error: " << last_error
+            << " (" << last_error_type << "). Requesting shutdown.\n";
+            m_shutdown_signal.request(ShutdownReason::TELEGRAM_GAVEUP);
+            return SendStatus::FAILED;
+        }
+        std::cerr << "Telegram sender: send failed: " << last_error << " (" << last_error_type << "). "
+        << "Retry " << i + 1 << "/" << k_max_retries << " in " << wait_time.count() << "s.\n";
+        if (m_shutdown_signal.wait_for(wait_time)) {
+            return SendStatus::FAILED;  // shutdown was requested while waiting
+        }
+        wait_time *= k_backoff_multiplier;
     }
     return SendStatus::FAILED;
 }
