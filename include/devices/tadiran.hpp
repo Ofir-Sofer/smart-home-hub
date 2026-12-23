@@ -1,12 +1,12 @@
 #pragma once
 
 #include <string>
-#include <vector>
 #include <sys/types.h>
+#include <vector>
 
-#include "devices/idevice.hpp"
-#include "common/message.hpp"
 #include "common/device_result.hpp"
+#include "common/message.hpp"
+#include "devices/idevice.hpp"
 
 // Note: TadiranDevice is tested via integration only.
 // Unit testing requires a live AC connection and Python bridge.

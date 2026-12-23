@@ -1,35 +1,35 @@
 #pragma once
 
+#include <atomic>
+#include <condition_variable>
 #include <deque>
 #include <mutex>
-#include <condition_variable>
-#include <string>
 #include <optional>
-#include <atomic>
+#include <string>
 
-template <typename T>
-class MessageQueue {
+template <typename T> class MessageQueue {
 public:
-    MessageQueue(const std::string& device_id)
-        : m_device_id(device_id) {}
+    MessageQueue(const std::string& device_id) : m_device_id(device_id) {}
 
     void push(const T& message) {
         std::unique_lock<std::mutex> lock(m_mutex);
-        if (m_shutdown) return;
+        if (m_shutdown)
+            return;
         m_queue.push_back(message);
         m_convar.notify_one();
     }
 
     void push_urgent(const T& message) {
         std::unique_lock<std::mutex> lock(m_mutex);
-        if (m_shutdown) return;
+        if (m_shutdown)
+            return;
         m_queue.push_front(message);
         m_convar.notify_one();
     }
 
     [[nodiscard]] std::optional<T> pop() {
         std::unique_lock<std::mutex> lock(m_mutex);
-        m_convar.wait(lock, [this] { return !m_queue.empty() || m_shutdown;});
+        m_convar.wait(lock, [this] { return !m_queue.empty() || m_shutdown; });
         if (m_shutdown) {
             return std::nullopt;
         }

@@ -1,5 +1,5 @@
-#include <iostream>
 #include <algorithm>
+#include <iostream>
 
 #include "device_management/factory/device_factory.hpp"
 #include "devices/idevice.hpp"
@@ -23,7 +23,7 @@ bool test_invalid_config_path() {
     try {
         DeviceFactory device_factory(conf_path);
         return false;
-    } catch(const std::runtime_error& e) {
+    } catch (const std::runtime_error& e) {
         return true;
     }
 }
@@ -43,7 +43,8 @@ void run_device_factory_tests() {
     std::cout << "START DEVICE FACTORY TESTS:\n";
     std::cout << "test_valid_device: " << (test_valid_device() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!") << "\n";
     std::cout << "test_invalid_device: " << (test_invalid_device() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!") << "\n";
-    std::cout << "test_invalid_config_path: " << (test_invalid_config_path() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!") << "\n";
+    std::cout << "test_invalid_config_path: " << (test_invalid_config_path() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!")
+              << "\n";
     std::cout << "test_device_list: " << (test_device_list() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!") << "\n";
     std::cout << "END DEVICE FACTORY TESTS\n";
 }

@@ -1,21 +1,20 @@
-#include <string>
-#include <vector>
-#include <nlohmann/json.hpp>
+#include <algorithm>
+#include <curl/curl.h>
 #include <fstream>
 #include <iostream>
-#include <curl/curl.h>
-#include <algorithm>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
 
-#include "devices/roborock.hpp"
 #include "common/command_validation.hpp"
+#include "devices/roborock.hpp"
 
 namespace {
     size_t write_callback(char* ptr, size_t size, size_t nmemb, void* userdata);
     std::string get_ha_token();
-}
+} // namespace
 
-Roborock::Roborock(const std::string &device_id)
-:IDevice(device_id), m_token(get_ha_token()) {
+Roborock::Roborock(const std::string& device_id) : IDevice(device_id), m_token(get_ha_token()) {
     std::string settings_path = "config/roborock_config.json";
     std::ifstream file(settings_path);
     if (!file.is_open()) {
@@ -58,17 +57,17 @@ Roborock::Roborock(const std::string &device_id)
 DeviceResult Roborock::process_command(const Message& input_msg) {
     std::string buffer;
     size_t split_ind = input_msg.m_cmd.find(':');
-    std::string command_type = input_msg.m_cmd.substr(0,split_ind);
+    std::string command_type = input_msg.m_cmd.substr(0, split_ind);
     auto it = m_commands.find(command_type);
     if (it == m_commands.end()) {
         return {DeviceStatus::FAILURE, "Command doesnt exist"};
     }
     std::string full_command;
     nlohmann::json postfields;
-    if (!it->second.empty()) { //this command has fixed optional values
-        std::string value = input_msg.m_cmd.substr(split_ind+1);
+    if (!it->second.empty()) { // this command has fixed optional values
+        std::string value = input_msg.m_cmd.substr(split_ind + 1);
         if (!is_value_valid(it->second, value)) {
-            std::cerr << "Ilegal value: " << value <<"\n";
+            std::cerr << "Ilegal value: " << value << "\n";
             return {DeviceStatus::FAILURE, "Ilegal value"};
         }
         if (command_type == "run_routine") {
@@ -120,8 +119,8 @@ DeviceResult Roborock::process_command(const Message& input_msg) {
 
 CURL* Roborock::create_curl_handle(const std::string& command, std::string& buffer, curl_slist*& headers) {
     std::string auth = "Authorization: Bearer " + m_token;
-    CURL* curl = curl_easy_init();          // 1. create handle
-    if(!curl) {
+    CURL* curl = curl_easy_init(); // 1. create handle
+    if (!curl) {
         return nullptr;
     }
 
@@ -150,4 +149,4 @@ namespace {
         buffer->append(ptr, size * nmemb);
         return size * nmemb;
     }
-}
+} // namespace

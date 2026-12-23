@@ -1,11 +1,11 @@
-#include <optional>
 #include <iostream>
+#include <optional>
 
+#include "common/message.hpp"
+#include "message_handling/encoders/iencoder.hpp"
 #include "message_handling/parser/parser.hpp"
 #include "queues/message_queue.hpp"
-#include "message_handling/encoders/iencoder.hpp"
 #include "server/server.hpp"
-#include "common/message.hpp"
 
 ParserResult Parser::process_message() {
     std::optional<RawMessage> wrapped_raw_msg = m_main_queue.pop();
@@ -25,8 +25,7 @@ ParserResult Parser::process_message() {
                 ParserResult parse_res = {ParserStatus::ROUTING_ERROR, raw_msg.m_user_id};
                 return parse_res;
             }
-        }
-        catch(const std::runtime_error& e) {
+        } catch (const std::runtime_error& e) {
             std::cerr << "Encode error: " << e.what() << "\n";
             ParserResult parse_res = {ParserStatus::ENCODE_ERROR, raw_msg.m_user_id};
             return parse_res;

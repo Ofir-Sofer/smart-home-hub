@@ -1,25 +1,28 @@
-#include <string>
-#include <vector>
-#include <stdexcept>
 #include <sstream>
+#include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
-#include "message_handling/encoders/llama_encoder.hpp"
-#include "message_handling/encoders/smart_encoder.hpp"
-#include "device_management/registry/device_registry.hpp"
-#include "common/message.hpp"
-#include "message_handling/encoders/simple_encoder.hpp"
 #include "common/command_validation.hpp"
+#include "common/message.hpp"
+#include "device_management/registry/device_registry.hpp"
 #include "llama.h"
+#include "message_handling/encoders/llama_encoder.hpp"
+#include "message_handling/encoders/simple_encoder.hpp"
+#include "message_handling/encoders/smart_encoder.hpp"
 
-namespace { void output_cleanup(std::string& output); }
+namespace {
+    void output_cleanup(std::string& output);
+}
 
-LlamaEncoder::LlamaEncoder(const DeviceRegistry& registry, const std::string& model_path)
-:SmartEncoder(registry){
+LlamaEncoder::LlamaEncoder(const DeviceRegistry& registry, const std::string& model_path) : SmartEncoder(registry) {
     llama_model_params model_params = llama_model_default_params();
-    llama_log_set([](ggml_log_level level, const char* text, void* user_data) {
-        // suppress all llama.cpp logs
-    }, nullptr);
+    llama_log_set(
+        [](ggml_log_level level, const char* text, void* user_data) {
+            // suppress all llama.cpp logs
+        },
+        nullptr);
     m_model = llama_model_load_from_file(model_path.c_str(), model_params);
     if (!m_model) {
         throw std::runtime_error("Failed to load model: " + model_path);
@@ -38,9 +41,10 @@ LlamaEncoder::~LlamaEncoder() {
     llama_model_free(m_model);
 }
 
-std::string LlamaEncoder::build_device_match_prompt(const std::string &user_input) const {
+std::string LlamaEncoder::build_device_match_prompt(const std::string& user_input) const {
     std::ostringstream oss;
-    oss << "Available devices:\n" << m_device_list
+    oss << "Available devices:\n"
+        << m_device_list
         << "\nWhich device_id best matches the user request? Respond with exactly one device_id from the list above, "
         << "using it exactly as written — never invent or modify a device_id."
         << "\nIf the request does not clearly match any device, respond with exactly: UNKNOWN"
@@ -55,10 +59,10 @@ std::string LlamaEncoder::build_device_match_prompt(const std::string &user_inpu
     return oss.str();
 }
 
-std::string LlamaEncoder::build_command_match_prompt(const std::string &user_input, const std::string &device_id, const std::string &command_list) const {
+std::string LlamaEncoder::build_command_match_prompt(const std::string& user_input, const std::string& device_id,
+                                                     const std::string& command_list) const {
     std::ostringstream oss;
-    oss << "Device: " << device_id
-        << "\nAvailable commands: " << command_list
+    oss << "Device: " << device_id << "\nAvailable commands: " << command_list
         << "\nWhich command best matches the user's request? Respond with exactly one command from "
         << "the list above, using it exactly as written — never invent or modify a command name."
         << "\nIf the request does not clearly match any command, respond with exactly: UNKNOWN"
@@ -73,13 +77,15 @@ std::string LlamaEncoder::build_command_match_prompt(const std::string &user_inp
     return oss.str();
 }
 
-std::string LlamaEncoder::build_command_ranged_value_match_prompt(const std::string &user_input, const std::string &device_id, const std::string &command, const std::pair<int, int> &range) const {
+std::string LlamaEncoder::build_command_ranged_value_match_prompt(const std::string& user_input,
+                                                                  const std::string& device_id,
+                                                                  const std::string& command,
+                                                                  const std::pair<int, int>& range) const {
     std::ostringstream oss;
-    oss << "Device: " << device_id
-        << "\nCommand: " << command
-        << "\nAllowed range: " << range.first << " to " << range.second << " (inclusive)"
+    oss << "Device: " << device_id << "\nCommand: " << command << "\nAllowed range: " << range.first << " to "
+        << range.second << " (inclusive)"
         << "\nWhat numeric value best matches the user's request? Respond with exactly one integer "
-        << "between " <<  range.first << " and " << range.second << "."
+        << "between " << range.first << " and " << range.second << "."
         << "\nIf the request does not clearly specify a value in that range, respond with exactly: UNKNOWN"
         << "\nExamples:"
         << "\nUser said: set temperature to 24 -> 24"
@@ -89,11 +95,12 @@ std::string LlamaEncoder::build_command_ranged_value_match_prompt(const std::str
     return oss.str();
 }
 
-std::string LlamaEncoder::build_command_fixed_value_match_prompt(const std::string &user_input, const std::string &device_id, const std::string &command, const std::string &value_list) const {
+std::string LlamaEncoder::build_command_fixed_value_match_prompt(const std::string& user_input,
+                                                                 const std::string& device_id,
+                                                                 const std::string& command,
+                                                                 const std::string& value_list) const {
     std::ostringstream oss;
-    oss << "Device: " << device_id
-        << "\nCommand: " << command
-        << "\nAllowed values: " << value_list
+    oss << "Device: " << device_id << "\nCommand: " << command << "\nAllowed values: " << value_list
         << "\nWhich value best matches the user's request? Respond with exactly one value from the "
         << "list above, using it exactly as written — never invent or modify a value."
         << "\nThe value must be exactly one of the allowed values listed — if the request does not clearly "
@@ -107,16 +114,16 @@ std::string LlamaEncoder::build_command_fixed_value_match_prompt(const std::stri
     return oss.str();
 }
 
-Message LlamaEncoder:: encode(const std::string &input, int64_t user_id) const {
+Message LlamaEncoder::encode(const std::string& input, int64_t user_id) const {
     std::string prompt, full_output;
-    //stage 1:
+    // stage 1:
     prompt = build_device_match_prompt(input);
     std::string device_id = infer(prompt);
     if (device_id == "UNKNOWN") {
         throw std::runtime_error("No matching device found for input");
     }
 
-    //stage 2:
+    // stage 2:
     std::vector<std::string> allowed_commands = m_registry.get_commands(device_id);
     if (allowed_commands.empty()) {
         throw std::runtime_error("No commands found for device: " + device_id);
@@ -129,7 +136,7 @@ Message LlamaEncoder:: encode(const std::string &input, int64_t user_id) const {
     }
     full_output = device_id + ":" + command;
 
-    //stage 3:
+    // stage 3:
     std::vector<std::string> allowed_values = m_registry.get_command_values(device_id, command);
     int allowed_values_count = allowed_values.size();
     if (allowed_values_count > 0) {
@@ -139,14 +146,16 @@ Message LlamaEncoder:: encode(const std::string &input, int64_t user_id) const {
             prompt = build_command_ranged_value_match_prompt(input, device_id, command, range);
             value = infer(prompt);
             if (value == "UNKNOWN") {
-                throw std::runtime_error("No matching value for command " + command + " found for device: " + device_id);
+                throw std::runtime_error("No matching value for command " + command +
+                                         " found for device: " + device_id);
             }
         } else {
             std::string value_list = join_comma_separated(allowed_values);
             prompt = build_command_fixed_value_match_prompt(input, device_id, command, value_list);
             value = infer(prompt);
             if (value == "UNKNOWN") {
-                throw std::runtime_error("No matching value for command " + command + " found for device: " + device_id);
+                throw std::runtime_error("No matching value for command " + command +
+                                         " found for device: " + device_id);
             }
         }
         full_output += ":" + value;
@@ -156,23 +165,24 @@ Message LlamaEncoder:: encode(const std::string &input, int64_t user_id) const {
     return simple_encoder.encode(full_output, user_id);
 }
 
-std::string LlamaEncoder::infer(const std::string& prompt) const{
+std::string LlamaEncoder::infer(const std::string& prompt) const {
     std::string wrapped_prompt = "<|user|>\n" + prompt + "<|end|>\n<|assistant|>\n";
     llama_memory_t mem = llama_get_memory(m_ctx);
     llama_memory_clear(mem, false);
     int n_predict = 32;
-    //tokenize
+    // tokenize
     const int n_prompt = -llama_tokenize(m_vocab, wrapped_prompt.c_str(), wrapped_prompt.size(), NULL, 0, true, true);
     std::vector<llama_token> prompt_tokens(n_prompt);
-    if (llama_tokenize(m_vocab, wrapped_prompt.c_str(), wrapped_prompt.size(), prompt_tokens.data(), prompt_tokens.size(), true, true) < 0) {
+    if (llama_tokenize(m_vocab, wrapped_prompt.c_str(), wrapped_prompt.size(), prompt_tokens.data(),
+                       prompt_tokens.size(), true, true) < 0) {
         throw std::runtime_error("error: failed to tokenize the prompt\n");
     }
 
     // initialize the sampler
     auto sparams = llama_sampler_chain_default_params();
     sparams.no_perf = false;
-    std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
-        llama_sampler_chain_init(sparams), llama_sampler_free);
+    std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(sparams),
+                                                                          llama_sampler_free);
     llama_sampler_chain_add(sampler.get(), llama_sampler_init_greedy());
 
     // prepare a batch for the prompt
@@ -192,7 +202,7 @@ std::string LlamaEncoder::infer(const std::string& prompt) const{
     int n_decode = 0;
     llama_token new_token_id;
     std::string output;
-    for (int n_pos = 0; n_pos + batch.n_tokens < n_prompt + n_predict; ) {
+    for (int n_pos = 0; n_pos + batch.n_tokens < n_prompt + n_predict;) {
         // evaluate the current batch with the transformer model
         if (llama_decode(m_ctx, batch)) {
             throw std::runtime_error("failed to eval, return code\n");
@@ -237,4 +247,4 @@ namespace {
         }
         output.erase(output.find_last_not_of(" \t\n\r") + 1);
     }
-}
+} // namespace

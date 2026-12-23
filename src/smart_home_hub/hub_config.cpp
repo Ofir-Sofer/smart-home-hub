@@ -1,6 +1,6 @@
+#include <cstdlib>
 #include <fstream>
 #include <nlohmann/json.hpp>
-#include <cstdlib>
 #include <stdexcept>
 #include <string>
 
@@ -30,22 +30,12 @@ HubConfig::HubConfig() {
     }
 }
 
-const std::string& HubConfig::get_tg_token() const {
-    return m_tg_token;
-}
+const std::string& HubConfig::get_tg_token() const { return m_tg_token; }
 
-const std::string& HubConfig::get_temp_path() const {
-    return m_temp_path;
-}
+const std::string& HubConfig::get_temp_path() const { return m_temp_path; }
 
-const std::string& HubConfig::get_authorized_users_path() const {
-    return m_authorized_users_path;
-}
+const std::string& HubConfig::get_authorized_users_path() const { return m_authorized_users_path; }
 
-const std::string& HubConfig::get_device_config_path() const {
-    return m_device_config_path;
-}
+const std::string& HubConfig::get_device_config_path() const { return m_device_config_path; }
 
-const EncoderSettings& HubConfig::get_encoder_settings() const {
-    return m_encoder_settings;
-}
+const EncoderSettings& HubConfig::get_encoder_settings() const { return m_encoder_settings; }

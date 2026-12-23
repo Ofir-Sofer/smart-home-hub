@@ -1,10 +1,9 @@
 #include <iostream>
 #include <string>
 
-#include "devices/dummy_device.hpp"
 #include "common/device_result.hpp"
 #include "common/message.hpp"
-
+#include "devices/dummy_device.hpp"
 
 bool compare_device_results(const DeviceResult& res1, const DeviceResult& res2) {
     return res1.m_status == res2.m_status && res1.m_data == res2.m_data;
@@ -25,8 +24,8 @@ bool test_dummy_device() {
     DeviceResult res2 = {DeviceStatus::FAILURE, fail_data};
     DeviceResult res3 = {DeviceStatus::AWAITING_CONFIRMATION, user_respond_data};
     return compare_device_results(device.safe_execution(success_msg), res1) &&
-        compare_device_results(device.safe_execution(fail_msg), res2) &&
-        compare_device_results(device.safe_execution(user_respond_msg), res3);
+           compare_device_results(device.safe_execution(fail_msg), res2) &&
+           compare_device_results(device.safe_execution(user_respond_msg), res3);
 }
 
 void run_dummy_device_tests() {

@@ -1,8 +1,8 @@
-#include <string>
 #include <iostream>
+#include <string>
 
-#include "message_handling/encoders/simple_encoder.hpp"
 #include "common/message.hpp"
+#include "message_handling/encoders/simple_encoder.hpp"
 
 bool test_simple_encoder() {
     SimpleEncoder simp_enc;

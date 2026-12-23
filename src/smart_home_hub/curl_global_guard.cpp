@@ -12,6 +12,4 @@ CurlGlobalGuard::CurlGlobalGuard() {
     }
 }
 
-CurlGlobalGuard::~CurlGlobalGuard() {
-    curl_global_cleanup();
-}
+CurlGlobalGuard::~CurlGlobalGuard() { curl_global_cleanup(); }

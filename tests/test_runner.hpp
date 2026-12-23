@@ -2,7 +2,7 @@
 
 #include <iostream>
 
-//test includes
+// test includes
 void run_queue_tests();
 void run_message_tests();
 void run_simple_encoder_tests();

@@ -1,15 +1,17 @@
-#include <string>
-#include <optional>
 #include <cstdint>
+#include <cstdio>
 #include <ctime>
 #include <filesystem>
-#include <cstdio>
+#include <optional>
+#include <string>
 
+#include "common/message.hpp"
 #include "message_handling/voice_msg_manager/voice_msg_manager.hpp"
 #include "queues/message_queue.hpp"
-#include "common/message.hpp"
 
-namespace { void cleanup_audio_files(const std::string& raw_path, const std::string& wav_path); }
+namespace {
+    void cleanup_audio_files(const std::string& raw_path, const std::string& wav_path);
+}
 
 void VoiceMsgManager::process_recordings() {
     while (true) {
@@ -19,7 +21,8 @@ void VoiceMsgManager::process_recordings() {
             std::string file_path = raw_msg.m_raw_input;
             int64_t user_id = raw_msg.m_user_id;
             time_t now = time(nullptr);
-            std::string target_wav = (std::filesystem::path(m_temp_path) / ("voice_" + std::to_string(now) + ".wav")).string();
+            std::string target_wav =
+                (std::filesystem::path(m_temp_path) / ("voice_" + std::to_string(now) + ".wav")).string();
             std::string convert_cmd = "ffmpeg -i " + file_path + " " + target_wav + " 2>/dev/null";
             FILE* pipe = popen(convert_cmd.c_str(), "r");
             if (!pipe) {
@@ -28,7 +31,8 @@ void VoiceMsgManager::process_recordings() {
                 continue;
             }
             pclose(pipe);
-            std::string speech_to_text_cmd = "python3 scripts/hailo_speech_to_text.py --audio " + target_wav + " 2>/dev/null";
+            std::string speech_to_text_cmd =
+                "python3 scripts/hailo_speech_to_text.py --audio " + target_wav + " 2>/dev/null";
             FILE* stt_pipe = popen(speech_to_text_cmd.c_str(), "r");
             if (!stt_pipe) {
                 m_bot.send_message(user_id, "there was an issue with the recording, please try again");
@@ -55,17 +59,13 @@ void VoiceMsgManager::process_recordings() {
     }
 }
 
-void VoiceMsgManager::push(const RawMessage& raw_msg) {
-    m_recording_queue.push(raw_msg);
-}
+void VoiceMsgManager::push(const RawMessage& raw_msg) { m_recording_queue.push(raw_msg); }
 
-void VoiceMsgManager::shutdown() {
-    m_recording_queue.shutdown();
-}
+void VoiceMsgManager::shutdown() { m_recording_queue.shutdown(); }
 
 namespace {
     void cleanup_audio_files(const std::string& raw_path, const std::string& wav_path) {
         std::remove(raw_path.c_str());
         std::remove(wav_path.c_str());
     }
-}
+} // namespace

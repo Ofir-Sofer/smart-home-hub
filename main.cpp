@@ -1,12 +1,12 @@
-#include <cstdio>
-#include <iostream>
 #include <csignal>
+#include <cstdio>
 #include <exception>
+#include <iostream>
 #include <pthread.h>
 #include <thread>
 
-#include "smart_home_hub/smart_home_hub.hpp"
 #include "common/shutdown_signal.hpp"
+#include "smart_home_hub/smart_home_hub.hpp"
 
 namespace {
     class SignalWatcher {
@@ -18,19 +18,19 @@ namespace {
         SignalWatcher& operator=(const SignalWatcher&) = delete;
         SignalWatcher(SignalWatcher&&) = delete;
         SignalWatcher& operator=(SignalWatcher&&) = delete;
+
     private:
         std::thread m_sig_thread;
     };
 
     SignalWatcher::SignalWatcher(const sigset_t& signals, SmartHomeHub& hub)
         : m_sig_thread([signals, &hub] {
-            int sig = 0;
-            sigwait(&signals, &sig);
-            if (sig != SIGUSR1) {
-                hub.request_shutdown();
-            }
-        })
-    {}
+              int sig = 0;
+              sigwait(&signals, &sig);
+              if (sig != SIGUSR1) {
+                  hub.request_shutdown();
+              }
+          }) {}
 
     SignalWatcher::~SignalWatcher() {
         if (m_sig_thread.joinable()) {
@@ -38,16 +38,16 @@ namespace {
             m_sig_thread.join();
         }
     }
-}
+} // namespace
 
 int main() {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
-    std::signal(SIGPIPE, SIG_IGN); //err handle inside device obj that uses socket/pipe
+    std::signal(SIGPIPE, SIG_IGN); // err handle inside device obj that uses socket/pipe
     sigset_t signals;
-    sigemptyset(&signals);           // start with an empty set
-    sigaddset(&signals, SIGINT);     // Ctrl+C
-    sigaddset(&signals, SIGTERM);    // kill / systemd stop
-    sigaddset(&signals, SIGUSR1);    // our own internal wake-up
+    sigemptyset(&signals);        // start with an empty set
+    sigaddset(&signals, SIGINT);  // Ctrl+C
+    sigaddset(&signals, SIGTERM); // kill / systemd stop
+    sigaddset(&signals, SIGUSR1); // our own internal wake-up
     pthread_sigmask(SIG_BLOCK, &signals, nullptr);
     int exit_code = 1;
     try {
@@ -72,12 +72,10 @@ int main() {
             exit_code = 2;
             break;
         }
-    }
-    catch (const std::exception& e) {
+    } catch (const std::exception& e) {
         std::cerr << "Unexpected failure: " << e.what() << '\n';
         exit_code = 1;
-    }
-    catch (...) {
+    } catch (...) {
         std::cerr << "Unknown exception caught in main\n";
         exit_code = 1;
     }

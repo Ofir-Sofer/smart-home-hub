@@ -1,6 +1,7 @@
 #pragma once
 
-// RAII guard for libcurl's global state: init on construction (throws on failure), cleanup on destruction. Must be declared before any curl user.
+// RAII guard for libcurl's global state: init on construction (throws on failure), cleanup on destruction. Must be
+// declared before any curl user.
 class CurlGlobalGuard {
 public:
     CurlGlobalGuard();
