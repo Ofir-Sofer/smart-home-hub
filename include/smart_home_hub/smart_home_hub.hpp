@@ -1,24 +1,24 @@
 #pragma once
 
-#include <vector>
-#include <thread>
 #include <memory>
+#include <thread>
+#include <vector>
 
-//program includes
-#include "smart_home_hub/hub_config.hpp"
-#include "smart_home_hub/curl_global_guard.hpp"
-#include "smart_home_hub/temp_dir_guard.hpp"
+// program includes
+#include "common/message.hpp"
 #include "common/shutdown_signal.hpp"
-#include "queues/message_queue.hpp"
 #include "common/telegram_bot.hpp"
-#include "message_handling/voice_msg_manager/voice_msg_manager.hpp"
-#include "listener/listener.hpp"
 #include "device_management/factory/device_factory.hpp"
 #include "device_management/registry/device_registry.hpp"
-#include "server/server.hpp"
+#include "listener/listener.hpp"
 #include "message_handling/encoders/iencoder.hpp"
 #include "message_handling/parser/parser.hpp"
-#include "common/message.hpp"
+#include "message_handling/voice_msg_manager/voice_msg_manager.hpp"
+#include "queues/message_queue.hpp"
+#include "server/server.hpp"
+#include "smart_home_hub/curl_global_guard.hpp"
+#include "smart_home_hub/hub_config.hpp"
+#include "smart_home_hub/temp_dir_guard.hpp"
 
 class SmartHomeHub {
 public:

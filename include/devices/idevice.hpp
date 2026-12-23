@@ -1,12 +1,12 @@
 #pragma once
 
-#include <vector>
-#include <string>
 #include <mutex>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
-#include "common/message.hpp"
 #include "common/device_result.hpp"
+#include "common/message.hpp"
 
 class IDevice {
 public:

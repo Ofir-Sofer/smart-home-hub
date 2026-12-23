@@ -1,13 +1,12 @@
 #include <iostream>
 #include <string>
 
-#include "server/server.hpp"
-#include "device_management/registry/device_registry.hpp"
-#include "device_management/factory/device_factory.hpp"
-#include "common/message.hpp"
 #include "common/device_result.hpp"
+#include "common/message.hpp"
+#include "device_management/factory/device_factory.hpp"
+#include "device_management/registry/device_registry.hpp"
 #include "devices/idevice.hpp"
-
+#include "server/server.hpp"
 
 bool test_server_push_to_queue() {
     std::string conf_path = "config/test_devices.json";
@@ -46,7 +45,9 @@ bool test_server_invalid_device() {
 
 void run_server_tests() {
     std::cout << "START SERVER TESTS:\n";
-    std::cout << "test_server_push_to_queue: " << (test_server_push_to_queue() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!") << "\n";
-    std::cout << "test_server_invalid_device: " << (test_server_invalid_device() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!") << "\n";
+    std::cout << "test_server_push_to_queue: " << (test_server_push_to_queue() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!")
+              << "\n";
+    std::cout << "test_server_invalid_device: " << (test_server_invalid_device() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!")
+              << "\n";
     std::cout << "END SERVER TESTS\n";
 }

@@ -1,15 +1,15 @@
+#include <cstdint>
 #include <iostream>
 #include <optional>
 #include <string>
-#include <cstdint>
 
-#include "smart_home_hub/smart_home_hub.hpp"
-#include "smart_home_hub/hub_config.hpp"
-#include "message_handling/encoders/simple_encoder.hpp"
-#include "message_handling/encoders/llama_encoder.hpp"
-#include "listener/feedback_listener.hpp"
 #include "common/shutdown_signal.hpp"
 #include "common/telegram_bot.hpp"
+#include "listener/feedback_listener.hpp"
+#include "message_handling/encoders/llama_encoder.hpp"
+#include "message_handling/encoders/simple_encoder.hpp"
+#include "smart_home_hub/hub_config.hpp"
+#include "smart_home_hub/smart_home_hub.hpp"
 
 namespace {
     constexpr std::int32_t k_telegram_poll_limit = 100;
@@ -48,19 +48,18 @@ namespace {
             std::cerr << "Failed to reply to user " << user_id << ": " << text << '\n';
         }
     }
-}
+} // namespace
 
 SmartHomeHub::SmartHomeHub()
-    : m_temp_dir_guard(m_hub_config.get_temp_path()),
-    m_main_queue("main"),
-    m_telegram_bot(m_hub_config.get_tg_token(), m_shutdown_signal, k_telegram_poll_limit, k_telegram_poll_timeout_seconds),
-    m_voice_manager(m_main_queue, m_telegram_bot, m_hub_config.get_temp_path()),
-    m_listener(m_main_queue, m_voice_manager, m_telegram_bot, m_shutdown_signal, m_hub_config.get_temp_path(), m_hub_config.get_authorized_users_path()),
-    m_device_factory(m_hub_config.get_device_config_path()),
-    m_device_registry(m_device_factory),
-    m_server(m_device_registry),
-    m_encoder(make_encoder(m_hub_config, m_device_registry)),
-    m_parser(m_main_queue, *m_encoder, m_server) {}
+    : m_temp_dir_guard(m_hub_config.get_temp_path()), m_main_queue("main"),
+      m_telegram_bot(m_hub_config.get_tg_token(), m_shutdown_signal, k_telegram_poll_limit,
+                     k_telegram_poll_timeout_seconds),
+      m_voice_manager(m_main_queue, m_telegram_bot, m_hub_config.get_temp_path()),
+      m_listener(m_main_queue, m_voice_manager, m_telegram_bot, m_shutdown_signal, m_hub_config.get_temp_path(),
+                 m_hub_config.get_authorized_users_path()),
+      m_device_factory(m_hub_config.get_device_config_path()), m_device_registry(m_device_factory),
+      m_server(m_device_registry), m_encoder(make_encoder(m_hub_config, m_device_registry)),
+      m_parser(m_main_queue, *m_encoder, m_server) {}
 
 // shutdown sequence
 SmartHomeHub::~SmartHomeHub() {
@@ -105,9 +104,7 @@ ShutdownReason SmartHomeHub::run() {
     return m_shutdown_signal.wait();
 }
 
-void SmartHomeHub::request_shutdown() {
-    m_shutdown_signal.request(ShutdownReason::USER_REQUESTED);
-}
+void SmartHomeHub::request_shutdown() { m_shutdown_signal.request(ShutdownReason::USER_REQUESTED); }
 
 void SmartHomeHub::parser_loop() {
     try {

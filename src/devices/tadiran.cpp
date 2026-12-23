@@ -1,28 +1,27 @@
-#include <string>
-#include <vector>
-#include <nlohmann/json.hpp>
+#include <arpa/inet.h>
+#include <cerrno>
+#include <cstring>
 #include <fstream>
 #include <iostream>
-#include <cstring>
+#include <nlohmann/json.hpp>
+#include <signal.h>
+#include <string>
 #include <sys/socket.h>
-#include <arpa/inet.h>
-#include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
-#include <cerrno>
-#include <signal.h>
+#include <unistd.h>
+#include <vector>
 
-#include "devices/tadiran.hpp"
-#include "common/message.hpp"
-#include "common/device_result.hpp"
 #include "common/command_validation.hpp"
+#include "common/device_result.hpp"
+#include "common/message.hpp"
+#include "devices/tadiran.hpp"
 
 namespace {
     bool wait_for_bridge(const std::string& ip, int port, int timeout_ms);
 }
 
-Tadiran::Tadiran(const std::string &device_id)
-:IDevice(device_id) {
+Tadiran::Tadiran(const std::string& device_id) : IDevice(device_id) {
     std::string settings_path = "config/tadiran_config.json";
     std::ifstream file(settings_path);
     if (!file.is_open()) {
@@ -33,13 +32,14 @@ Tadiran::Tadiran(const std::string &device_id)
     m_bridge_ip = j.at("bridge_ip");
     m_bridge_port = j.at("port");
 
-    //run python bridge
+    // run python bridge
     m_bridge_pid = fork();
     if (m_bridge_pid == 0) {
         // we are the child — run Python
         sigset_t signals;
         sigemptyset(&signals);
-        pthread_sigmask(SIG_SETMASK, &signals, nullptr); // don't inherit the hub's blocked signals (SIGTERM must reach the bridge)
+        pthread_sigmask(SIG_SETMASK, &signals,
+                        nullptr); // don't inherit the hub's blocked signals (SIGTERM must reach the bridge)
         execl("/usr/bin/python3", "python3", "scripts/tadiran_bridge.py", nullptr);
         _exit(127);
     } else if (m_bridge_pid > 0) {
@@ -61,19 +61,19 @@ Tadiran::~Tadiran() {
 
 DeviceResult Tadiran::process_command(const Message& input_msg) {
     size_t split_ind = input_msg.m_cmd.find(':');
-    std::string command_type = input_msg.m_cmd.substr(0,split_ind);
+    std::string command_type = input_msg.m_cmd.substr(0, split_ind);
     auto it = m_commands.find(command_type);
     if (it == m_commands.end()) {
         return {DeviceStatus::FAILURE, "Command doesnt exist"};
     }
-    if (!it->second.empty()) { //this command has fixed optional values
-        std::string value = input_msg.m_cmd.substr(split_ind+1);
+    if (!it->second.empty()) { // this command has fixed optional values
+        std::string value = input_msg.m_cmd.substr(split_ind + 1);
         try {
             if (!is_value_valid(it->second, value)) {
-                std::cerr << "Ilegal value: " << value <<"\n";
+                std::cerr << "Ilegal value: " << value << "\n";
                 return {DeviceStatus::FAILURE, "Ilegal value"};
             }
-        } catch(const std::exception& e) {
+        } catch (const std::exception& e) {
             std::cerr << e.what() << '\n';
             return {DeviceStatus::FAILURE, "Wrong value format"};
         }
@@ -89,8 +89,8 @@ DeviceResult Tadiran::process_command(const Message& input_msg) {
         return {DeviceStatus::FAILURE, "Socket creation failed"};
     }
 
-    //set timeouts
-    struct timeval timeout{};
+    // set timeouts
+    struct timeval timeout {};
     timeout.tv_sec = 10;
     timeout.tv_usec = 0;
     setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
@@ -115,19 +115,19 @@ DeviceResult Tadiran::process_command(const Message& input_msg) {
         int send_errno = errno;
         close(sock);
         switch (send_errno) {
-            case EWOULDBLOCK:
-                return {DeviceStatus::FAILURE, "timed out while sending to bridge"};
-            case EPIPE:
-                return {DeviceStatus::FAILURE, "connection to bridge is closed"};
-            case EINTR:
-                return {DeviceStatus::FAILURE, "send interrupted by signal (expected during shutdown; investigate if seen otherwise)"};
-            case ENOTCONN:
-                return {DeviceStatus::FAILURE, "socket not connected"};
-            default:
-                return {DeviceStatus::FAILURE, std::string("send error: ") + std::strerror(send_errno)};
+        case EWOULDBLOCK:
+            return {DeviceStatus::FAILURE, "timed out while sending to bridge"};
+        case EPIPE:
+            return {DeviceStatus::FAILURE, "connection to bridge is closed"};
+        case EINTR:
+            return {DeviceStatus::FAILURE,
+                    "send interrupted by signal (expected during shutdown; investigate if seen otherwise)"};
+        case ENOTCONN:
+            return {DeviceStatus::FAILURE, "socket not connected"};
+        default:
+            return {DeviceStatus::FAILURE, std::string("send error: ") + std::strerror(send_errno)};
         }
     }
-
 
     // Receive response
     char buffer[1024] = {};
@@ -139,16 +139,17 @@ DeviceResult Tadiran::process_command(const Message& input_msg) {
     } else if (recv_return_value < 0) {
         // switch case by values and errors
         switch (recv_errno) {
-            case EWOULDBLOCK:
-                return {DeviceStatus::FAILURE, "timed out waiting for response from bridge"};
-            case ECONNRESET:
-                return {DeviceStatus::FAILURE, "connection reset by bridge"};
-            case EINTR:
-                return {DeviceStatus::FAILURE, "receive interrupted by signal (expected during shutdown; investigate if seen otherwise)"};
-            case ENOTCONN:
-                return {DeviceStatus::FAILURE, "socket not connected"};
-            default:
-                return {DeviceStatus::FAILURE, std::string("receive error: ") + std::strerror(recv_errno)};
+        case EWOULDBLOCK:
+            return {DeviceStatus::FAILURE, "timed out waiting for response from bridge"};
+        case ECONNRESET:
+            return {DeviceStatus::FAILURE, "connection reset by bridge"};
+        case EINTR:
+            return {DeviceStatus::FAILURE,
+                    "receive interrupted by signal (expected during shutdown; investigate if seen otherwise)"};
+        case ENOTCONN:
+            return {DeviceStatus::FAILURE, "socket not connected"};
+        default:
+            return {DeviceStatus::FAILURE, std::string("receive error: ") + std::strerror(recv_errno)};
         }
     }
     std::string response(buffer);
@@ -171,10 +172,11 @@ namespace {
             if (sock >= 0) {
                 bool ok = connect(sock, (sockaddr*)&addr, sizeof(addr)) == 0;
                 close(sock);
-                if (ok) return true;
+                if (ok)
+                    return true;
             }
             usleep(100 * 1000);
         }
         return false;
     }
-}
+} // namespace

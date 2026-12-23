@@ -1,10 +1,10 @@
 #pragma once
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <memory>
-#include <functional>
 
 #include "devices/idevice.hpp"
 
@@ -24,7 +24,8 @@ public:
     [[nodiscard]] std::vector<std::string> get_device_id_list() const;
     [[nodiscard]] std::string get_description(const std::string& device_id) const;
     [[nodiscard]] std::vector<std::string> get_commands(const std::string& device_id) const;
-    [[nodiscard]] std::vector<std::string> get_command_values(const std::string& device_id, const std::string& command) const;
+    [[nodiscard]] std::vector<std::string> get_command_values(const std::string& device_id,
+                                                              const std::string& command) const;
 
 private:
     using DeviceConstructor = std::function<std::unique_ptr<IDevice>(const std::string&)>;

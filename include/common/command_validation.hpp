@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
-#include <vector>
 #include <utility>
+#include <vector>
 
 // Parses a "range(min,max)" string (e.g. "range(16,32)") into its numeric
 // bounds. Throws std::runtime_error if range_str isn't well-formed —

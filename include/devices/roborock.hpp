@@ -3,9 +3,9 @@
 #include <string>
 #include <vector>
 
-#include "devices/idevice.hpp"
-#include "common/message.hpp"
 #include "common/device_result.hpp"
+#include "common/message.hpp"
+#include "devices/idevice.hpp"
 
 // Note: Roborock vacuum is tested via integration only.
 // Verified manually end-to-end via Telegram commands.

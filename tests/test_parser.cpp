@@ -1,11 +1,11 @@
 #include <iostream>
 
+#include "common/message.hpp"
+#include "message_handling/encoders/iencoder.hpp"
+#include "message_handling/encoders/simple_encoder.hpp"
 #include "message_handling/parser/parser.hpp"
 #include "queues/message_queue.hpp"
-#include "message_handling/encoders/simple_encoder.hpp"
-#include "message_handling/encoders/iencoder.hpp"
 #include "server/server.hpp"
-#include "common/message.hpp"
 
 bool test_parser_proccess_message() {
     MessageQueue<RawMessage> user_input_queue("user_input"); // user_input is a "device id" for the raw user inputs
@@ -28,11 +28,13 @@ bool test_parser_proccess_message() {
     Message poped_msg = wrapped_poped_msg.value();
     int64_t expected_user_id = 0;
     Direction simple_encoder_default_target = Direction::TO_DEVICE;
-    return poped_msg.m_device_id == device_id && poped_msg.m_cmd == cmd && poped_msg.m_user_id == expected_user_id && poped_msg.m_target == simple_encoder_default_target;
+    return poped_msg.m_device_id == device_id && poped_msg.m_cmd == cmd && poped_msg.m_user_id == expected_user_id &&
+           poped_msg.m_target == simple_encoder_default_target;
 }
 
 void run_parser_tests() {
     std::cout << "START PARSER TESTS:\n";
-    std::cout << "test_parser_proccess_message: " << (test_parser_proccess_message() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!") << "\n";
+    std::cout << "test_parser_proccess_message: "
+              << (test_parser_proccess_message() ? "PASS" : "!!!!!!!!!!FAIL!!!!!!!!!!") << "\n";
     std::cout << "END PARSER TESTS\n";
 }

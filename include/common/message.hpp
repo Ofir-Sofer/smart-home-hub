@@ -1,12 +1,9 @@
 #pragma once
 
-#include <string>
 #include <cstdint>
+#include <string>
 
-enum class Direction {
-    TO_DEVICE,
-    TO_USER
-};
+enum class Direction { TO_DEVICE, TO_USER };
 
 struct Message {
     std::string m_device_id;

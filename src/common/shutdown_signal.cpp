@@ -10,7 +10,7 @@ void ShutdownSignal::request(ShutdownReason reason) {
 
 ShutdownReason ShutdownSignal::wait() {
     std::unique_lock<std::mutex> lock(m_mutex);
-    m_convar.wait(lock, [this] { return m_shutdown_reason.has_value();});
+    m_convar.wait(lock, [this] { return m_shutdown_reason.has_value(); });
     return m_shutdown_reason.value();
 }
 
