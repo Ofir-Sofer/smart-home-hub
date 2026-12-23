@@ -15,7 +15,6 @@ namespace {
     constexpr std::int32_t k_telegram_poll_limit = 100;
     constexpr std::int32_t k_telegram_poll_timeout_seconds = 3;
 
-
     void worker(DeviceRegistry& device_registry, const std::string& device_id, TelegramBot& bot) {
         MessageQueue<Message>* device_queue = device_registry.get_queue(device_id);
         IDevice* device = device_registry.get_device(device_id);
