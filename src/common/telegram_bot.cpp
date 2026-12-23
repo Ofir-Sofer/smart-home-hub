@@ -59,8 +59,8 @@ TelegramBot::SendStatus TelegramBot::send_message(int64_t user_id, const std::st
     return SendStatus::FAILED;
 }
 
-std::string TelegramBot::download_file(const std::string& file_id) {
-    TgBot::File::Ptr file_info = m_bot.getApi().getFile(file_id);
+std::string TelegramBot::download_file(const std::string& file_path) {
+    TgBot::File::Ptr file_info = m_bot.getApi().getFile(file_path);
     return m_bot.getApi().downloadFile(file_info->filePath);
 }
 
