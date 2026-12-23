@@ -1,6 +1,7 @@
 #include <chrono>
 #include <iostream>
 #include <typeinfo>
+#include <set>
 
 #include "common/telegram_bot.hpp"
 
@@ -8,6 +9,7 @@ namespace {
     constexpr std::chrono::seconds k_initial_backoff{1};
     constexpr int k_max_retries = 5;
     constexpr int k_backoff_multiplier = 2;
+    const std::set<int> k_permanent_error_codes = {400, 401, 403, 404};
 }
 
 TelegramBot::TelegramBot(const std::string& tg_token,
@@ -32,7 +34,7 @@ TelegramBot::SendStatus TelegramBot::send_message(int64_t user_id, const std::st
             }
             return SendStatus::SUCCESS;
         } catch (const TgBot::TgException& tg_except) {
-            if (tg_except.errorCode == static_cast<TgBot::TgException::ErrorCode>(429)) {
+            if (k_permanent_error_codes.find(static_cast<int>(tg_except.errorCode)) == k_permanent_error_codes.end()) {
                 last_error = tg_except.what();
                 last_error_type = typeid(tg_except).name();
             } else {
