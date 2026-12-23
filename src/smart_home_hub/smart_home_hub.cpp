@@ -12,8 +12,8 @@
 #include "common/telegram_bot.hpp"
 
 namespace {
-    constexpr std::int32_t k_telegram_limit = 100;
-    constexpr std::int32_t k_telegram_timeout_seconds = 3;
+    constexpr std::int32_t k_telegram_poll_limit = 100;
+    constexpr std::int32_t k_telegram_poll_timeout_seconds = 3;
 
 
     void worker(DeviceRegistry& device_registry, const std::string& device_id, TelegramBot& bot) {
@@ -54,7 +54,7 @@ namespace {
 SmartHomeHub::SmartHomeHub()
     : m_temp_dir_guard(m_hub_config.get_temp_path()),
     m_main_queue("main"),
-    m_telegram_bot(m_hub_config.get_tg_token(), m_shutdown_signal, k_telegram_limit, k_telegram_timeout_seconds),
+    m_telegram_bot(m_hub_config.get_tg_token(), m_shutdown_signal, k_telegram_poll_limit, k_telegram_poll_timeout_seconds),
     m_voice_manager(m_main_queue, m_telegram_bot, m_hub_config.get_temp_path()),
     m_listener(m_main_queue, m_voice_manager, m_telegram_bot, m_shutdown_signal, m_hub_config.get_temp_path(), m_hub_config.get_authorized_users_path()),
     m_device_factory(m_hub_config.get_device_config_path()),
