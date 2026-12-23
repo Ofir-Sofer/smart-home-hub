@@ -1,14 +1,15 @@
 #pragma once
 
-#include <tgbot/tgbot.h>
 #include <cstdint>
 #include <string>
+#include <tgbot/tgbot.h>
 
 #include "common/shutdown_signal.hpp"
 
 class TelegramBot {
 public:
-    TelegramBot(const std::string& tg_token, ShutdownSignal& shutdown_signal, const std::int32_t limit, const std::int32_t timeout_seconds);
+    TelegramBot(const std::string& tg_token, ShutdownSignal& shutdown_signal, const std::int32_t limit,
+                const std::int32_t timeout_seconds);
     ~TelegramBot() = default;
 
     TelegramBot(const TelegramBot&) = delete;
